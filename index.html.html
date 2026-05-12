@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MeuGiro - Gestão para Motoristas</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d2d3e">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        petroleo: '#0d2d3e',
+                        grafite: '#1a1a1a',
+                        limaolucro: '#bef264', // Lime-400
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        body { background-color: #050505; color: #f5f5f5; -webkit-tap-highlight-color: transparent; }
+        .bg-glass { background: rgba(26, 26, 26, 0.8); backdrop-filter: blur(12px); }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .font-black-italic { font-weight: 900; font-style: italic; }
+    </style>
+</head>
+<body x-data="meuGiroApp()" x-init="init()" class="font-sans pb-24">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-50 bg-black/80 backdrop-blur-xl border-b border-white/5 p-4 flex justify-between items-center">
+        <h1 class="text-2xl font-black-italic tracking-tighter uppercase text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-limaolucro">
+            MeuGiro
+        </h1>
+        <div class="flex items-center gap-2">
+            <span class="text-[10px] font-black uppercase tracking-widest text-neutral-500">Online</span>
+            <div class="w-2 h-2 rounded-full bg-limaolucro animate-pulse"></div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-md mx-auto p-4 space-y-8">
+
+        <!-- NAVEGAÇÃO ENTRE TELAS -->
+        <div x-show="activeTab === 'dashboard'" x-cloak class="space-y-6">
+            <!-- Dashboard Stats -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-zinc-900/50 border border-neutral-800 p-4 rounded-3xl">
+                    <p class="text-[9px] font-black uppercase text-neutral-500 tracking-widest mb-1">Giro Mensal</p>
+                    <p class="text-xl font-black-italic" x-text="formatCurrency(stats.totalEarnings)"></p>
+                </div>
+                <div class="bg-zinc-900/50 border border-neutral-800 p-4 rounded-3xl">
+                    <p class="text-[9px] font-black uppercase text-neutral-500 tracking-widest mb-1">Lucro Real/KM</p>
+                    <p class="text-xl font-black-italic text-teal-400" x-text="formatCurrency(stats.avgProfitPerKm)"></p>
+                </div>
+            </div>
+
+            <!-- Botões Rápidos -->
+            <div class="grid grid-cols-1 gap-3">
+                <button @click="activeTab = 'analyzer'" class="w-full bg-zinc-900 border border-teal-500/20 p-6 rounded-[2rem] flex items-center gap-4 group active:scale-95 transition-all text-left">
+                    <div class="bg-teal-500/10 p-4 rounded-2xl border border-teal-500/30 text-teal-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-black-italic uppercase tracking-tighter text-lg">Radar de Giro</h3>
+                        <p class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Analisador de Corrida</p>
+                    </div>
+                </button>
+
+                <button @click="activeTab = 'health'" class="w-full bg-zinc-900 border border-limaolucro/20 p-6 rounded-[2rem] flex items-center gap-4 group active:scale-95 transition-all text-left">
+                    <div class="bg-limaolucro/10 p-4 rounded-2xl border border-limaolucro/30 text-limaolucro">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-black-italic uppercase tracking-tighter text-lg">Saúde do Carro</h3>
+                        <p class="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">IA Preditiva de Peças</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- ANALISADOR DE GIRO (CALCULADORA) -->
+        <div x-show="activeTab === 'analyzer'" x-cloak class="space-y-6">
+            <div class="flex flex-col gap-2">
+                <h2 class="text-3xl font-black-italic tracking-tighter uppercase text-teal-400 leading-none">Radar de Giro</h2>
+                <p class="text-neutral-500 text-[10px] font-bold uppercase tracking-[0.2em] px-1">Valide sua corrida em segundos</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                    <label class="text-[9px] font-black text-neutral-500 uppercase tracking-widest px-1">KM p/ Buscar</label>
+                    <input type="number" x-model="analyzer.kmBuscar" inputmode="decimal" class="w-full bg-zinc-900 border border-neutral-800 p-4 rounded-2xl font-bold outline-none focus:border-teal-500 transition-all" placeholder="0.0">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-[9px] font-black text-neutral-500 uppercase tracking-widest px-1">KM Destino</label>
+                    <input type="number" x-model="analyzer.kmDestino" inputmode="decimal" class="w-full bg-zinc-900 border border-neutral-800 p-4 rounded-2xl font-bold outline-none focus:border-teal-500 transition-all" placeholder="0.0">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-[9px] font-black text-neutral-500 uppercase tracking-widest px-1">Tempo (Min)</label>
+                    <input type="number" x-model="analyzer.tempo" inputmode="decimal" class="w-full bg-zinc-900 border border-neutral-800 p-4 rounded-2xl font-bold outline-none focus:border-teal-500 transition-all" placeholder="0">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-[9px] font-black text-neutral-500 uppercase tracking-widest px-1">Valor Bruto</label>
+                    <input type="number" x-model="analyzer.valorBruto" inputmode="decimal" class="w-full bg-zinc-900 border border-neutral-800 p-4 rounded-2xl font-bold outline-none focus:border-teal-500 transition-all" placeholder="R$ 0.00">
+                </div>
+            </div>
+
+            <!-- Custo KM -->
+            <div class="bg-zinc-900/40 p-4 rounded-2xl space-y-2">
+                <div class="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
+                    <span class="text-neutral-500">Custo por KM</span>
+                    <span class="text-teal-400" x-text="'R$ ' + parseFloat(custoPorKm).toFixed(2)"></span>
+                </div>
+                <input type="range" x-model="custoPorKm" min="0.50" max="2.00" step="0.05" class="w-full h-1.5 bg-zinc-950 rounded-lg appearance-none cursor-pointer accent-teal-500">
+            </div>
+
+            <!-- Veredito (Resultado em Tempo Real) -->
+            <template x-if="analyzerResults.isValid">
+                <div :class="{
+                    'bg-red-500/10 border-red-500/50': analyzerResults.verdictType === 'danger',
+                    'bg-yellow-500/10 border-yellow-500/50': analyzerResults.verdictType === 'warning',
+                    'bg-limaolucro/10 border-limaolucro/50': analyzerResults.verdictType === 'success'
+                }" class="p-6 rounded-[2.5rem] border-2 space-y-4 transition-all duration-500">
+                    <div class="flex items-center gap-3">
+                        <div :class="{
+                            'text-red-500': analyzerResults.verdictType === 'danger',
+                            'text-yellow-500': analyzerResults.verdictType === 'warning',
+                            'text-limaolucro': analyzerResults.verdictType === 'success'
+                        }">
+                           <svg x-show="analyzerResults.verdictType === 'danger'" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                           <svg x-show="analyzerResults.verdictType === 'warning'" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                           <svg x-show="analyzerResults.verdictType === 'success'" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        </div>
+                        <h3 class="text-xl font-black-italic uppercase leading-snug" :class="{
+                            'text-red-400': analyzerResults.verdictType === 'danger',
+                            'text-yellow-400': analyzerResults.verdictType === 'warning',
+                            'text-limaolucro': analyzerResults.verdictType === 'success'
+                        }" x-text="analyzerResults.verdictText"></h3>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
+                        <div>
+                            <p class="text-[8px] font-black uppercase text-neutral-500 tracking-widest">Lucro Líquido</p>
+                            <p class="text-xl font-black-italic" x-text="formatCurrency(analyzerResults.lucro)"></p>
+                        </div>
+                        <div>
+                            <p class="text-[8px] font-black uppercase text-neutral-500 tracking-widest">Valor/Hora</p>
+                            <p class="text-xl font-black-italic" x-text="formatCurrency(analyzerResults.valorHora)"></p>
+                        </div>
+                    </div>
+
+                    <button @click="resetAnalyzer()" class="w-full py-2 text-[10px] font-black uppercase tracking-[0.3em] text-neutral-500 hover:text-white transition-colors">Limpar Radar</button>
+                </div>
+            </template>
+        </div>
+
+        <!-- SAÚDE DO CARRO -->
+        <div x-show="activeTab === 'health'" x-cloak class="space-y-6">
+            <div class="flex flex-col gap-2">
+                <h2 class="text-3xl font-black-italic tracking-tighter uppercase text-limaolucro leading-none">Saúde do Giro</h2>
+                <p class="text-neutral-500 text-[10px] font-bold uppercase tracking-[0.2em] px-1">Monitoramento Preditivo</p>
+            </div>
+
+            <!-- Fundo de Reserva IA -->
+            <div class="bg-zinc-900 border border-neutral-800 p-6 rounded-[2.5rem] flex flex-col gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="bg-limaolucro/10 p-3 rounded-2xl text-limaolucro">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-black uppercase text-neutral-500 tracking-widest">Reserva Recomendada</p>
+                        <p class="text-2xl font-black text-white italic" x-text="formatCurrency(totalDailyReserve) + '/dia'"></p>
+                    </div>
+                </div>
+                <p class="text-[9px] text-neutral-500 font-medium uppercase tracking-wider leading-relaxed">Poupe esse valor por dia de trabalho para garantir as manutenções futuras sem sustos.</p>
+            </div>
+
+            <!-- Componentes List -->
+            <div class="space-y-4">
+                <template x-for="item in components" :key="item.id">
+                    <div class="bg-zinc-900/50 border border-neutral-800 p-5 rounded-[2rem] space-y-4">
+                        <div class="flex justify-between items-start">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl flex items-center justify-center bg-zinc-950 border border-white/5" :class="item.color">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-black uppercase italic tracking-widest" x-text="item.name"></h4>
+                                    <p class="text-[9px] font-bold text-neutral-500 uppercase tracking-widest mt-0.5" x-text="item.remainingKm + ' KM Restantes'"></p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-black italic" :class="item.textColor" x-text="item.percent + '%'"></span>
+                        </div>
+
+                        <!-- Progress Bar -->
+                        <div class="h-1.5 w-full bg-zinc-950 rounded-full overflow-hidden border border-white/5">
+                            <div class="h-full rounded-full transition-all duration-1000" :class="item.bgColor" :style="'width: ' + item.percent + '%'"></div>
+                        </div>
+
+                        <div class="flex justify-between items-center text-[9px] font-bold uppercase tracking-widest">
+                            <span class="text-neutral-500 italic" x-text="'Previsão: ' + item.predDate"></span>
+                            <span class="text-neutral-500">Reserva: <span class="text-limaolucro" x-text="formatCurrency(item.reserve)"></span></span>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- HISTÓRICO (SIMPLIFICADO) -->
+        <div x-show="activeTab === 'history'" x-cloak class="space-y-6">
+            <h2 class="text-3xl font-black-italic tracking-tighter uppercase text-neutral-400 leading-none text-center">Giro Log</h2>
+            <div class="bg-zinc-900 border border-neutral-800 p-8 rounded-[2.5rem] text-center space-y-2">
+                <svg class="mx-auto text-neutral-700" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                <p class="text-xs font-black uppercase text-neutral-500 tracking-widest">Logs de giros salvos aparecerão aqui.</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-black/90 backdrop-blur-2xl border-t border-white/10 p-4 pb-safe z-50">
+        <div class="max-w-md mx-auto flex justify-between items-center px-4">
+            <button @click="activeTab = 'dashboard'" :class="activeTab === 'dashboard' ? 'text-teal-400' : 'text-neutral-600'" class="flex flex-col items-center gap-1 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                <span class="text-[8px] font-black uppercase italic tracking-widest">Giro</span>
+            </button>
+            <button @click="activeTab = 'analyzer'" :class="activeTab === 'analyzer' ? 'text-teal-400' : 'text-neutral-600'" class="flex flex-col items-center gap-1 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                <span class="text-[8px] font-black uppercase italic tracking-widest">Radar</span>
+            </button>
+            <button @click="activeTab = 'health'" :class="activeTab === 'health' ? 'text-teal-400' : 'text-neutral-600'" class="flex flex-col items-center gap-1 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                <span class="text-[8px] font-black uppercase italic tracking-widest">Saúde</span>
+            </button>
+            <button @click="activeTab = 'history'" :class="activeTab === 'history' ? 'text-teal-400' : 'text-neutral-600'" class="flex flex-col items-center gap-1 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+                <span class="text-[8px] font-black uppercase italic tracking-widest">Logs</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        function meuGiroApp() {
+            return {
+                activeTab: 'dashboard',
+                custoPorKm: 0.70,
+                stats: {
+                    totalEarnings: 0,
+                    avgProfitPerKm: 0,
+                    lastOdometer: 154200
+                },
+                analyzer: {
+                    kmBuscar: '',
+                    kmDestino: '',
+                    tempo: '',
+                    valorBruto: ''
+                },
+                components: [
+                    { id: 1, name: 'Óleo do Motor', limit: 10000, last: 150000, cost: 350, icon: 'oil' },
+                    { id: 2, name: 'Filtro de Óleo', limit: 10000, last: 150000, cost: 70, icon: 'filter' },
+                    { id: 3, name: 'Pastilhas Freio', limit: 20000, last: 140000, cost: 450, icon: 'brakes' },
+                    { id: 4, name: 'Pneus (Rodízio)', limit: 10000, last: 152000, cost: 100, icon: 'tires' },
+                    { id: 5, name: 'Pneus (Troca)', limit: 50000, last: 120000, cost: 2600, icon: 'tires' },
+                ],
+                init() {
+                    // Registro de Service Worker para Offline
+                    if ('serviceWorker' in navigator) {
+                        navigator.serviceWorker.register('/sw.js')
+                            .then(() => console.log('MeuGiro Offline: Ativo'))
+                            .catch(err => console.log('Erro SW:', err));
+                    }
+
+                    // Carregar dados salvos
+                    const saved = localStorage.getItem('meugiro_data');
+                    if (saved) {
+                        const data = JSON.parse(saved);
+                        this.stats = data.stats || this.stats;
+                        this.custoPorKm = data.custoPorKm || this.custoPorKm;
+                    }
+                    this.updateHealth();
+                },
+                save() {
+                    localStorage.setItem('meugiro_data', JSON.stringify({
+                        stats: this.stats,
+                        custoPorKm: this.custoPorKm
+                    }));
+                },
+                formatCurrency(val) {
+                    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
+                },
+                resetAnalyzer() {
+                    this.analyzer = { kmBuscar: '', kmDestino: '', tempo: '', valorBruto: '' };
+                },
+                get analyzerResults() {
+                    const kb = parseFloat(this.analyzer.kmBuscar) || 0;
+                    const kd = parseFloat(this.analyzer.kmDestino) || 0;
+                    const t = parseFloat(this.analyzer.tempo) || 0;
+                    const vb = parseFloat(this.analyzer.valorBruto) || 0;
+
+                    if (kd === 0 || vb === 0) return { isValid: false };
+
+                    const distTotal = kb + kd;
+                    const custoTotal = distTotal * parseFloat(this.custoPorKm);
+                    const lucro = vb - custoTotal;
+                    const valorHora = t > 0 ? (lucro / t) * 60 : 0;
+
+                    let verdictType = 'success';
+                    let verdictText = 'CORRIDA BOA: ACELERA!';
+
+                    if (lucro <= 0) {
+                        verdictType = 'danger';
+                        verdictText = 'PREJUÍZO: NÃO ACEITE';
+                    } else if (valorHora < 25) {
+                        verdictType = 'warning';
+                        verdictText = 'GIRO BAIXO: SÓ SE FOR VOLTA';
+                    }
+
+                    return {
+                        isValid: true,
+                        lucro,
+                        valorHora,
+                        verdictType,
+                        verdictText
+                    };
+                },
+                updateHealth() {
+                    const avgKmPerDay = 150; // Mock de média diária
+                    this.components = this.components.map(c => {
+                        const kmSince = this.stats.lastOdometer - c.last;
+                        const remaining = Math.max(0, c.limit - kmSince);
+                        const percent = Math.round((remaining / c.limit) * 100);
+                        const daysRemaining = remaining / avgKmPerDay;
+                        
+                        const predDate = new Date();
+                        predDate.setDate(predDate.getDate() + daysRemaining);
+
+                        let color = 'text-limaolucro';
+                        let bgColor = 'bg-limaolucro';
+                        let status = 'safe';
+
+                        if (percent < 10 || daysRemaining < 15) {
+                            color = 'text-red-500';
+                            bgColor = 'bg-red-500';
+                            status = 'danger';
+                        } else if (percent < 30 || daysRemaining < 30) {
+                            color = 'text-yellow-500';
+                            bgColor = 'bg-yellow-500';
+                            status = 'warning';
+                        }
+
+                        return {
+                            ...c,
+                            remainingKm: remaining,
+                            percent,
+                            predDate: predDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }),
+                            reserve: c.cost / Math.max(1, daysRemaining),
+                            color,
+                            textColor: color,
+                            bgColor,
+                            status
+                        };
+                    });
+                },
+                get totalDailyReserve() {
+                    return this.components.reduce((acc, c) => acc + c.reserve, 0);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
